@@ -1,0 +1,940 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[textwidth=151mm,textheight=232mm,headheight=15pt,headsep=6mm,footskip=11mm]{geometry}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{microtype}
+\usepackage{xcolor,fancyhdr}
+\definecolor{ink}{RGB}{26,68,101}
+\usepackage[colorlinks,linkcolor=ink,citecolor=ink,urlcolor=ink,bookmarksnumbered]{hyperref}
+\hypersetup{pdftitle={The Skolem problem in arbitrary order and positivity for simple recurrences},
+  pdfauthor={GPT-6.3 Astra, piloted by Francesco Baccetti},pdfsubject={Zeros and nonnegativity of integer linear recurrences}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\scshape Zeros and positivity}
+\renewcommand{\sectionmark}[1]{\markboth{#1}{}}
+\fancyhead[R]{\small\itshape\nouppercase{\leftmark}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\setlength{\parindent}{1.25em}
+\setlength{\emergencystretch}{1em}
+\clubpenalty=10000 \widowpenalty=10000 \displaywidowpenalty=10000
+\raggedbottom
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem*{inputthm}{Arithmetic Jacobian theorem (OpenAI)}
+\theoremstyle{definition}
+\newtheorem{example}[theorem]{Example}
+\numberwithin{equation}{section}
+\newcommand{\N}{\mathbb N}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\Q}{\mathbb Q}
+\newcommand{\R}{\mathbb R}
+\newcommand{\C}{\mathbb C}
+\newcommand{\T}{\mathcal T}
+\newcommand{\dd}{\mathrm d}
+\newcommand{\dl}{\dd\!\log}
+\newcommand{\av}{\operatorname{Av}}
+\newcommand{\ocite}[2]{\href{https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI/NumberTheory/EffectiveVojta/#1.lean}{\texttt{#2}}}
+\newcommand{\proofrev}{v1.0.0}
+\newcommand{\src}[2]{\href{https://github.com/fcescob/skholem/blob/\proofrev/#1.lean}{\texttt{#2}}}
+
+\begin{document}
+\thispagestyle{plain}
+\begin{center}
+  {\LARGE\bfseries The Skolem problem in arbitrary order\\[3pt]
+  and positivity for simple recurrences\par}
+  \vspace{9pt}
+  {\large GPT-6.3 Astra\par}
+  {\itshape Piloted by Francesco Baccetti\par}
+  \vspace{4pt}
+  {\small December 2026\par}
+\end{center}
+\begin{abstract}
+We compute the entire zero set of an integer linear recurrence of arbitrary
+order. We also decide whether every term is nonnegative when the characteristic
+roots are distinct and nonzero. The proofs use a uniform bound on
+cancellation derived from OpenAI's arithmetic Jacobian theorem.
+For positivity this bound reduces the sign of a power sum to a rotation on
+a torus. A second proof search bounds the first visit to the region where
+the sum is negative. The results are formalized in Lean~4.
+\end{abstract}
+
+\section{The decision problem}
+
+Let $N\geq 1$ and let $c_0,\ldots,c_{N-1}$ and $a_0,\ldots,a_{N-1}$ be
+integers. Write $\N=\{0,1,\ldots\}$. The equations
+\begin{equation}\label{eq:rec}
+ u_i=a_i\quad(0\leq i<N),\qquad
+ u_{n+N}=\sum_{i=0}^{N-1} c_i u_{n+i}\quad(n\in\N)
+\end{equation}
+determine a unique sequence. The Skolem problem asks whether some $u_n$
+vanishes~\cite{survey,skolem}. The Skolem--Mahler--Lech theorem~\cite{lech} describes
+the shape of the zero set: a finite set together with finitely many
+arithmetic progressions. The obstacle to a decision procedure is knowing
+when to stop looking for the finite exceptions. We give a computable
+stopping rule.\footnote{Levent Alp\"oge and a collaborator previously announced
+the zero-set and simple positivity results. We consulted their statements
+but did not use their proofs.}
+
+\begin{theorem}[Effective Skolem--Mahler--Lech]\label{thm:main}
+There is a total computable function $b\colon\N^2\to\N$ with the following
+property. Put
+\begin{equation}\label{eq:period}
+ D=N!,\qquad P=P(N)=\bigl((2D)^{D+1}\bigr)!,\qquad B=b(N,M).
+\end{equation}
+If $|c_i|,|a_i|\leq M$ for every $i$, then:
+\begin{enumerate}
+\item If the sequence has a zero, it has one at an index at most $B$.
+\item For $n,n'>B$ with $n\equiv n'\pmod P$, one has $u_n=0$ if and only
+if $u_{n'}=0$.
+\end{enumerate}
+Both conclusions hold without restrictions on the characteristic roots.
+\end{theorem}
+
+In particular, compute the recurrence through $B+P$ and form the two lists
+\[
+ E=\{n\in\N:n\le B,\ u_n=0\},\qquad A=\{n\in\N:B<n\le B+P,\ u_n=0\}.
+\]
+There is a zero if and only if $E$ is nonempty. The full zero set is
+\begin{equation}\label{eq:output}
+ \{n\in\N:u_n=0\}= E\ \cup\ \bigcup_{a\in A}(a+P\N).
+\end{equation}
+Indeed each $n>B$ has a unique representative in $(B,B+P]$ which is at
+most $n$. The algorithm uses integer arithmetic after computing the cutoff.
+The bounds are chosen for uniformity, not for running time.
+
+The rational version follows as well. Choose positive integers $q$ and $l$
+clearing the denominators of the coefficients and initial values,
+respectively. Then $v_n=lq^nu_n$ has integer initial values and coefficients
+$q^{N-i}c_i$, and its zeros have exactly the same indices.
+
+The \emph{Positivity Problem} asks whether $u_n\ge0$ for every $n$.
+For simple recurrences with nonzero characteristic roots we give a finite
+test in Section~\ref{sec:positive}. The zero-set algorithm alone does not
+give such a test: a sequence can change sign without ever vanishing.
+
+\paragraph{Where the bound comes from.}
+On passing to a suitable residue class, a recurrence becomes a sum of
+terms $Q_i(m)b_i^m$ with no root of unity among the quotients $b_i/b_j$
+for $i\ne j$. The heights of the ratios of the terms then grow linearly in
+$m$. In contrast, the primes at which $b_i^m$ is not a unit are the same
+for all $m\geq1$. This difference in growth rates is enough once we prove
+an effective estimate for cancellation. We prove that estimate first,
+then bound the data of all residue classes at once. In particular we need
+no algorithm for comparing algebraic numbers with real height thresholds.
+
+\section{An effective estimate for cancellation}\label{sec:estimate}
+
+For a number field $F$, put $d=[F:\Q]$ and
+$\delta_F=d^{-1}\log|\operatorname{disc} F|$. Normalize the absolute values
+$|\cdot|_v$ to extend the usual ones on $\Q$. Give a place $v$ over $w$
+weight $w_v=[F_v:\Q_w]/d$, and write $\av f=\sum_v w_v f(v)$ for a
+finitely supported function on the places. With $x\in F^\times$, set
+\[
+ \ell_v(x)=\log|x|_v,\qquad h(x)=\av\max(0,\ell_v(x)),\qquad h(0)=0.
+\]
+The step $\tau_v$ is zero at infinity and $(\log p)/e_v$ at a place above
+$p$ of ramification index $e_v$. Define the support cost
+\begin{equation}\label{eq:hit}
+ r_v(x)=\tau_v\,\mathbf 1_{\ell_v(x)\ne 0},\qquad
+ R_F(x)=\av r_v(x)=\frac1d\sum_{\operatorname{ord}_{\mathfrak p}(x)\ne0}
+             \log\operatorname{N}\mathfrak p .
+\end{equation}
+The sum counts a prime once, whether it occurs in the numerator or the
+denominator. The product formula gives $\av|\ell_v(x)|=2h(x)$ and
+$|\ell_v(x)|\leq d h(x)$. Since $r_v(x)\leq|\ell_v(x)|$, for $x,y\ne0$ and
+$m\geq0$ we have
+\begin{equation}\label{eq:cost}
+ R_F(xy)\leq 2h(x)+R_F(y),\qquad R_F(xy^m)\leq 2h(x)+2h(y).
+\end{equation}
+In the second inequality the right side is independent of $m$.
+
+\begin{theorem}[Cancellation bound]\label{thm:local}
+There is a total computable $C\colon\N\to\N$ with the following property.
+Let $1\le s\le k$, $d\le k$, $x_1,\ldots,x_s\in F^\times$, $H\ge0$, and
+let $v$ be a place of $F$. Suppose that
+\begin{equation}\label{eq:sep}
+ h(x_i)\le kH,\qquad h(x_i/x_j)\ge H\quad(i\ne j).
+\end{equation}
+Put $S=\sum_i x_i$. If $S=0$, or if $S\ne0$ and
+$\ell_v(x_i)-\ell_v(S)\ge H$ for every $i$, then
+\begin{equation}\label{eq:cancel}
+ H\le C(k)\left(1+\delta_F+\tau_v+\sum_{i=1}^s R_F(x_i)\right).
+\end{equation}
+For an exact zero one can take $v$ infinite, dropping $\tau_v$.
+\end{theorem}
+
+The proof uses the arithmetic Jacobian estimate behind the effective
+Vojta inequality of OpenAI~\cite{vojta,formal}. We specify the form we
+use, since a qualitative height inequality with an unspecified exceptional
+set would not by itself supply the function $C$.
+
+\subsection{The arithmetic input}
+
+We use the finite-theory version of the argument in~\cite{formal}. A
+\emph{context} here consists of a number field with the data in
+Theorem~\ref{thm:local} satisfying its hypotheses, but with no requirement
+on the conclusion. The field, its places, the real and natural numbers,
+and functions on the places are separate sorts. An \emph{event} supplies a
+finite first-order sentence true in the standard contexts, together with a
+consequence valid in every countably saturated model satisfying that
+sentence. Here countable saturation means that any countable, finitely
+satisfiable set of conditions over countably many parameters is realized.
+The consequence of an event need not itself be first-order. We use only
+finitely many events, so their sentences can be conjoined.
+
+We write $F^*$ for the field sort in such a model. Its degree parameter
+$d$ will be bounded by a standard integer. This does \emph{not} say that
+$F^*$ is algebraic over the ordinary field $\Q$. It is precisely the
+possibility of transcendence over $\Q$ that allows us to differentiate.
+All uses of $\av$ in a model refer to its internal mean on the cost sort,
+not to an external sum over its places. The basic field, height and order
+laws, including the product formula identities above, are supplied by the
+number-field and arithmetic events of~\cite{formal}.
+
+Call $H$ \emph{unlimited} if it exceeds every standard positive integer.
+Write $z=O(H)$ if $|z|\le nH$ for some standard positive integer $n$, and
+$z=o(H)$ if $n|z|\le H$ for every such $n$. Write $z\preceq_H 0$ if
+$n z\le H$ for every such $n$. This last assertion is one-sided: a large
+negative value is allowed. All index sets for differentials and charts
+in the following statement are standard and finite.
+
+\begin{inputthm}
+There is one arithmetic event, independent of the degree bound and of the
+charts, with the following consequence. Suppose that $d$ is bounded, $H$
+is unlimited and $L\subset F^*$ is a finitely generated extension of
+$\Q$ all of whose elements have height $O(H)$. Choose an $L$-basis
+$\omega$ of $\Omega^1_{L/\Q}$. For a nonempty finite family of tuples
+$f_a=(f_{a1},\ldots,f_{at})$ in $L^\times$, where $t=\dim_L\Omega^1_{L/\Q}$,
+suppose
+\[
+ J_a=\det_{\omega}\bigl(\dl f_{a1},\ldots,\dl f_{at}\bigr)\ne0,
+ \qquad \dl z=\frac{\dd z}{z}.
+\]
+Set $P_a(w)=\max(\{0\}\cup\{r_w(f_{aj}):1\le j\le t\})$. Then
+\begin{equation}\label{eq:jac}
+ G(w)=\max_a\bigl(\ell_w(J_a)-P_a(w)\bigr),\qquad
+ \av G-\delta_F\preceq_H 0.
+\end{equation}
+\end{inputthm}
+
+More precisely, this is the subfield case of
+\ocite{Transfer/NumberFieldJacobian}{NumberFieldJacobianBound}.
+The formal arithmetic event is obtained by applying
+\ocite{Transfer/JacobianTransfer}{transfer\_of\_integerJacobianBound} to
+\ocite{Jacobian/IntegerBound}{integer\_jacobian\_bound}. We invoke this
+result, not a conjectural estimate for the exceptional subspaces of a
+recurrence. The uniformity of the event will be essential in
+Section~\ref{sec:search}.
+
+\subsection{Two logarithmic frames}
+
+Work in a model as above with
+\begin{equation}\label{eq:little}
+ \delta_F=o(H),\qquad \tau_v=o(H).
+\end{equation}
+At the chosen place we also require
+\begin{equation}\label{eq:atom}
+ 0\le g\quad\Longrightarrow\quad g(v)\le d\,\av g
+\end{equation}
+for every internal cost $g$. This is a single transferable law: in each
+standard context it follows from $w_v\ge 1/d$. In particular a nonnegative
+cost with mean $o(H)$ is $o(H)$ at $v$.
+
+\begin{lemma}\label{lem:frames}
+Let $L$ be as in the arithmetic Jacobian theorem. Suppose
+$\omega_j=\dl y_j$ is a basis and each $R_F(y_j)=o(H)$. For $z\in L^\times$
+let $c$ be any coordinate of $\dl z$ in this basis. Then
+\begin{enumerate}
+\item if $R_F(z)=o(H)$, then $h(c)=o(H)$;
+\item for arbitrary $z$, if $c\ne0$ then $\ell_v(c)\preceq_H 0$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+We may assume $c\ne0$. Use two tuples in~\eqref{eq:jac}: the basis tuple
+$y$ and the tuple obtained by replacing the entry at the chosen coordinate
+by $z$. Their determinants are $1$ and $c$. Write $P_0,P_1$ for their
+penalties. Thus
+\[
+ G=\max\{-P_0,\ell(c)-P_1\},\qquad \av G\preceq_H 0.
+\]
+The mean of $P_0$ is $o(H)$, since $P_0\le\sum_j r(y_j)$. Under the
+first hypothesis the same is true of $P_1$. Now
+$\max(0,\ell(c))\le G+P_0+P_1$ pointwise, which proves the first assertion
+by taking means. For the second, $G+P_0$ is nonnegative with mean $o(H)$.
+By~\eqref{eq:atom},
+\[
+ \ell_v(c)\le (G+P_0)(v)+P_1(v)\le (G+P_0)(v)+\tau_v.
+\]
+Thus we need no global bound on the support of $z$ for the second assertion.
+\end{proof}
+
+\subsection{Descent on the number of summands}
+
+\begin{lemma}[Rigidity]\label{lem:rigidity}
+Under~\eqref{eq:little} and~\eqref{eq:atom}, let $x_1,\ldots,x_s\in
+(F^*)^\times$ be a nonempty standard finite family with
+\[
+ h(x_i)=O(H),\qquad R_F(x_i)=o(H),\qquad
+ h(x_i/x_j)\ne o(H)\quad(i\ne j).
+\]
+Then $S=\sum_i x_i$ is nonzero and for at least one $i$ we have
+$\ell_v(x_i)-\ell_v(S)\preceq_H0$.
+\end{lemma}
+\begin{proof}
+Choose a counterexample with as few terms as possible. One term cannot
+work, so choose $i\ne j$. Put $L=\Q(x_1,\ldots,x_s)$ inside $F^*$.
+The elements of height $O(H)$ form a subfield by the height inequalities,
+so $L$ satisfies the height hypothesis of the arithmetic input.
+
+Every element $z\in L$ algebraic over $\Q$ has bounded height. Indeed,
+reduce $X^e$ modulo its monic minimal polynomial of degree $e$ to obtain
+$z^e=f(z)$ with $\deg f<e$. Horner evaluation with fixed rational
+coefficients gives
+\[
+ e h(z)=h(f(z))\le(e-1)h(z)+O(1).
+\]
+In characteristic zero the kernel of $\dd\colon L\to\Omega^1_{L/\Q}$
+consists of the elements algebraic over $\Q$: a transcendental element
+can be included in a transcendence basis. Consequently
+$\dl x_i\ne\dl x_j$, since equality would give $\dd(x_i/x_j)=0$.
+
+The $\dl x_l$ span $\Omega^1_{L/\Q}$ because the $x_l$ generate $L$.
+Choose a basis among them and a coordinate in which $\dl x_i$ and
+$\dl x_j$ differ. Let $d_l$ be this coordinate of $\dl x_l$.
+By Lemma~\ref{lem:frames}, $h(d_l)=o(H)$. If $S\ne0$, let $e$ be the
+same coordinate of $\dl S$; if $S=0$, put $e=0$. Differentiating the sum
+and subtracting $d_j S$ gives
+\begin{equation}\label{eq:descent}
+ \sum_l (d_l-d_j)x_l=(e-d_j)S.
+\end{equation}
+The $j$th term is gone and the $i$th survives. Discard all zero terms.
+
+For each surviving multiplier $a_l=d_l-d_j$, we have $h(a_l)=o(H)$.
+Thus $h(a_l x_l)=O(H)$ and $R_F(a_l x_l)=o(H)$ by~\eqref{eq:cost}.
+The height of a ratio changes by at most $h(a_l)+h(a_{l'})$, so the
+separation condition persists. If the right side of~\eqref{eq:descent}
+vanishes, we already have a shorter counterexample.
+
+Otherwise $S\ne0$ and $e-d_j\ne0$. Lemma~\ref{lem:frames} bounds
+$\ell_v(e)$ from above when $e\ne0$, and $|\ell_v(d_j)|=o(H)$ when
+$d_j\ne0$. The triangle inequality, with a possible $\log 2$ loss, gives
+$\ell_v(e-d_j)\preceq_H0$, including the cases of a zero operand.
+If a surviving term satisfied the conclusion for the shorter sum, then
+\[
+ \ell_v(x_l)-\ell_v(S)=
+ \bigl(\ell_v(a_l x_l)-\ell_v((e-d_j)S)\bigr)
+ +\ell_v(e-d_j)-\ell_v(a_l)\preceq_H0,
+\]
+since $|\ell_v(a_l)|\le d h(a_l)=o(H)$. This contradicts the choice of
+the original family. Thus the shorter family is again a counterexample,
+contrary to minimality.
+\end{proof}
+
+\subsection{Why the constant is computable}\label{sec:search}
+
+\begin{proof}[Proof of Theorem~\ref{thm:local}]
+Regard $k$ as part of the context, denoting its value there by $k_0$.
+For an input $k$ and a proposed output $b$, the failure test is
+\begin{equation}\label{eq:bad}
+ \operatorname{Bad}(k,b):\quad k=k_0\quad\text{and}\quad bW<H,
+ \qquad W=1+\delta_F+\tau_v+\sum_i R_F(x_i).
+\end{equation}
+We explain why one fixed finite theory $\T$ suffices for all $k$ and $b$.
+Use the arithmetic input, the basic number-field laws and~\eqref{eq:atom}.
+Add symbols for the distinguished data, a function $i\mapsto x_i$ and
+partial sums $S_0=0$, $S_{i+1}=S_i+x_{i+1}$ for $0\le i<s$. Add a
+nonnegative symbol $U$ for the total support cost, with $R_F(x_i)\le U$
+for each $i$. Use $U$ in place of the sum in the test. In the standard
+contexts $U$ is interpreted by the actual sum; in a model the individual
+upper bounds suffice. Include the size and height hypotheses, the
+cancellation alternative for $S_s$, and the defining equivalence for the
+test. All of these additions are finite: the length is a variable and the
+conditions on indices are bounded universal formulas.
+
+In particular, we do not add an axiom for each choice of a function field
+or a system of logarithmic differentials. The assertion about all such
+choices is a consequence of the fixed arithmetic event in saturated models.
+Formally,
+\src{Effective/Search}{Effective.Search} combines the events into a
+single sentence and a query on numerals. The agreement of the symbols in
+the sentence and query with their standard interpretations is checked in
+\src{Effective/UnitBound}{Effective.UnitBound}. Thus the theory is valid
+in every standard context. In particular the search does not call an
+oracle to evaluate the real inequality in~\eqref{eq:bad}.
+
+Fix a standard $k$. Enumerate pairs consisting of a candidate $b$ and a
+finite proof certificate that $\T$ implies $\neg\operatorname{Bad}(k,b)$,
+until a certificate passes. This is a partial recursive search by the
+proof-search theorem of~\cite{formal}. For clarity, its termination
+argument here is as follows. If no candidate were certified, completeness
+would give a countermodel for each $b$. Since $W\ge1$, failure for the
+largest member of any finite list implies failure for the whole list in
+that same context. Compactness and passage to a countably saturated model
+would give a single context with $bW<H$ for every standard $b$.
+
+In this model $H$ is unlimited and $W=o(H)$. The degree and $s$ are at
+most the standard integer $k$ and hence are standard. In particular the
+partial-sum equations give the ordinary finite sum. Nonnegativity of the
+summands of $W$ gives~\eqref{eq:little} and $R_F(x_i)=o(H)$. The height
+conditions give $h(x_i)=O(H)$ and $h(x_i/x_j)\ge H$ for distinct indices.
+Lemma~\ref{lem:rigidity} excludes both $S_s=0$ and a loss of at least $H$
+against every term. This is a contradiction.
+
+The search therefore halts on all inputs. Soundness in the standard
+contexts proves~\eqref{eq:cancel} for its output $C(k)$. The point of the
+fixed theory is that we have obtained one algorithm in $k$, rather than
+a separate finite constant for each $k$.
+\end{proof}
+
+\section{Zeros of exponential polynomials}\label{sec:exppoly}
+
+Consider a sum in a number field $F$ of the form
+\begin{equation}\label{eq:exp}
+ V(m)=\sum_{i=1}^{s} Q_i(m)b_i^m,\qquad Q_i\in F[X]\setminus\{0\},
+ \quad b_i\in F^\times.
+\end{equation}
+For now $s\ge1$. Say the data are bounded by $k\ge1$ if
+\begin{equation}\label{eq:bounded}
+ \begin{gathered}
+ d,\ \delta_F,\ s,\ \deg Q_i,\ h(b_i),\ h([X^j]Q_i)\ \le k,\\
+ h(b_i/b_l)\ge 1/k\qquad(i\ne l).
+ \end{gathered}
+\end{equation}
+The following estimates give a single cutoff for all data with these
+bounds. Only the function $C$ requires proof search.
+
+\begin{lemma}\label{lem:eval}
+If $\deg Q\le k$, $Q\ne0$ and its coefficients have height at most $k$, then
+\[
+ h(Q(m))\le (k+2)^3(1+\log(m+1)),\qquad
+ Q(m)\ne0\quad\text{if }m>2^{(k+2)^4}.
+\]
+\end{lemma}
+\begin{proof}
+Each monomial has height at most $k+k\log(m+1)$. The height of the sum is
+at most the sum of the heights plus $\log(k+1)$, proving the first bound.
+If $m$ is a root, the local root bound, summed over places, gives
+$h(m)\le\log 2+h_{\rm proj}(Q)$: divide by the leading coefficient and
+bound the root by the maximum of $1$ and the coefficient ratios, with a
+factor of two at infinity. The projective coefficient height is at most
+$(k+1)k$. Since $h(m)=\log\max(1,m)$ and $\log 2\ge1/2$, the asserted
+threshold suffices.
+\end{proof}
+
+For integers $r\ge k$ define
+\begin{equation}\label{eq:cutoff}
+ \begin{aligned}
+ a&=4(k+2)^3,& p&=2r(k+1),\\
+ W_r&=a+C(p)\bigl(1+r+r(a+2r)\bigr),&
+ T(k,r)&=2^{(k+2)^4}+(4rW_r)^2.
+ \end{aligned}
+\end{equation}
+
+\begin{proposition}\label{prop:cutoff}
+For data bounded by $k$, $V(m)\ne0$ for every $m>T(k,k)$.
+\end{proposition}
+\begin{proof}
+We keep $r\ge k$ in the calculation to obtain a local version as well.
+Take a place $v$ with $\delta_F+\tau_v\le r$. For $m>T(k,r)$ put
+\[
+ t=\sqrt{m+1},\quad H=\frac{m}{2r},\quad
+ q_i=Q_i(m),\quad x_i=q_i b_i^m.
+\]
+Then $W_rt<H$: indeed $4rW_r<t$ and $t^2=m+1\le2m$.
+By Lemma~\ref{lem:eval} and $1+\log(m+1)\le 2t$, we have $q_i\ne0$ and
+$2h(q_i)\le at<H$. Consequently
+\begin{align*}
+ h(x_i)&\le mk+h(q_i)\le (k+1)m=pH,\\
+ h(x_i/x_j)&\ge m h(b_i/b_j)-h(q_i)-h(q_j)
+           \ge m/k-at>H\qquad(i\ne j),\\
+ R_F(x_i)&\le 2h(q_i)+2h(b_i)\le(a+2r)t.
+\end{align*}
+For any nonempty subset $I$ of the indices, the right side of
+\eqref{eq:cancel}, applied with parameter $p$ to that subset, is at most
+\[
+ C(p)\bigl(1+r+r(a+2r)\bigr)t < H.
+\]
+Thus $S_I=\sum_{i\in I}x_i$ cannot vanish, and some $j\in I$ satisfies
+\begin{equation}\label{eq:one}
+ |x_j|_v\le e^H|S_I|_v.
+\end{equation}
+Taking $r=k$, an infinite place, and the full set of indices proves the
+proposition.
+\end{proof}
+
+\begin{corollary}[Local growth]\label{cor:growth}
+If the data are bounded by $k$ and $\tau_v\le k$, then, for
+$m>T(k,5k(k+1))$,
+\[
+ |V(m)|_v\ge e^{-m/k}\max_i |b_i|_v^m.
+\]
+\end{corollary}
+\begin{proof}
+Take $r=5k(k+1)$ in the proof above. Starting with all the terms, remove a
+term satisfying~\eqref{eq:one} at each step. The absolute value of the
+remaining sum increases by a factor at most $1+e^H\le e^{2H}$, since
+$H>at\ge1$. Thus each term, at the step when it is removed, satisfies
+$|x_i|_v\le e^{2sH}|V(m)|_v$. Also $|q_i|_v\ge e^{-d h(q_i)}\ge e^{-kH}$.
+Now $(2s+k)H\le m/k$, as required.
+\end{proof}
+
+Only Proposition~\ref{prop:cutoff} is needed for exact zeros. For a related
+local growth estimate with a different error term, see~\cite{growth}.
+
+\section{Uniform bounds on the residue classes}\label{sec:classes}
+
+We next produce $k$ in~\eqref{eq:bounded} from $N,M$ alone. The field,
+the roots and the polynomials enter the proof of the bound, but not its
+computation.
+
+\subsection{Removing torsion and the initial transient}
+
+Let $F$ be the splitting field of $f(X)=X^N-\sum_{i<N}c_i X^i$ over $\Q$.
+Its Galois group acts faithfully on the distinct roots, so $d\le D=N!$.
+If a root of unity of order $l$ lies in $F$, then $\varphi(l)\le D$.
+For each prime $p\mid l$, $p-1\mid\varphi(l)$, hence $p\le D+1$ and
+there are at most $D$ such primes. Therefore
+\[
+ l=\varphi(l)\prod_{p\mid l}\frac{p}{p-1}
+ \le D(2D)^D\le(2D)^{D+1}.
+\]
+In particular $l\mid P$. If $\alpha,\beta$ are nonzero roots and
+$\alpha^P/\beta^P$ is a root of unity, then $\alpha/\beta$ is one too,
+so $\alpha^P=\beta^P$.
+
+The shift on the space of solutions is annihilated by $f$. Its zero
+primary component dies after at most $N$ shifts. On the primary component
+of a nonzero root $\alpha$ of multiplicity $e$, the binomial expansion of
+$(\alpha I+J)^n$ with $J^e=0$ gives a polynomial times $\alpha^n$, of
+polynomial degree less than $e$. Thus for $n\ge N$,
+\[
+ u_n=\sum_{\alpha\ne0} F_\alpha(n)\alpha^n,
+\]
+where the sum is over distinct nonzero roots. For each $0\le j<P$ substitute
+$n=N+Pm+j$. Group together the polynomials
+$\alpha^{N+j}F_\alpha(N+PX+j)$ having the same base $\alpha^P$, and delete
+identically zero groups. We obtain
+\begin{equation}\label{eq:class}
+ u_{N+Pm+j}=\sum_{i=1}^s Q_i(m)b_i^m,\qquad s\le N,\quad \deg Q_i\le N.
+\end{equation}
+The remaining bases have no root-of-unity quotients. The sum may be empty;
+in that case the whole class is zero. This argument retains the polynomial
+factors from repeated roots.
+
+\begin{example}
+Take $u_n=(n-6)(2^n+(-2)^n)+12\,\mathbf 1_{n=0}$. Its annihilating
+polynomial is $X(X^2-4)^2$. The impulse at zero contributes the exceptional
+zero $u_0=0$. On odd indices the two exponential terms cancel identically;
+on positive even indices the polynomial factor gives just the zero at $6$.
+Thus the zero set is $\{0,6\}\cup(1+2\N)$. Here period two suffices in
+place of the much larger universal period~\eqref{eq:period}.
+\end{example}
+
+\subsection{A height gap from bounded degree}
+
+\begin{lemma}\label{lem:gap}
+For $K\ge1$ put $A=3^{3K}$ and $L(K)=(4A^2+1)^2$. If $[F:\Q]\le K$ and
+$z\in F^\times$ is not a root of unity, then $L(K)h(z)\ge1$.
+\end{lemma}
+\begin{proof}
+Otherwise $1,z,\ldots,z^{L(K)}$ are distinct and all have height at most
+one. The inverse of any difference has height at most $2+\log2<3$.
+Under any one embedding into $\C$, every element of height at most three
+has modulus at most $e^{3K}\le A$. Thus the powers lie in a disk of radius
+$A$ and are mutually at distance at least $1/A$. Multiply by $2A$ and
+round each real and imaginary coordinate down to an integer. There are at
+most $(4A^2+1)^2$ possible pairs, and two points giving the same pair are
+at distance less than two. This contradicts the separation of the scaled
+points.
+\end{proof}
+
+In particular the bound in Corollary~\ref{cor:growth} also holds, with
+$k$ replaced throughout its conclusion by $k+L(k)$, if the last condition
+of~\eqref{eq:bounded} is replaced by the absence of root-of-unity quotients.
+For any prescribed $\varepsilon\ge1/k$ this gives the lower bound with
+factor $e^{-\varepsilon m}$.
+
+\subsection{Bounding the field and the coefficients}
+
+Set $R=NM+M+1$, $U=(N+M+2)^3$, and
+\begin{equation}\label{eq:raw}
+ K=N+N!+R+P+U+PU.
+\end{equation}
+The roots of $f$ are algebraic integers. Cauchy's bound on every conjugate
+gives $h(\alpha)\le\log(1+M)\le U$, hence $h(b_i)\le PU\le K$. We have
+$d,s,\deg Q_i\le K$. We now bound two quantities that are not apparent
+from~\eqref{eq:class}.
+
+\paragraph{Discriminant.}
+The monomials in the roots of total degree at most $K$ span $F$ over $\Q$.
+Indeed the increasing sequence of spans starts with dimension one and
+stabilizes by degree $d$; at stabilization it is closed under multiplication
+by every generator. Select a basis of algebraic integers from these
+monomials. Each has height at most $K^2$, hence all its conjugates have
+modulus at most $e^{K^3}$. Its lattice discriminant is a nonzero integer
+multiple of the field discriminant. Bounding the embedding determinant by
+$d!e^{dK^3}$ and squaring gives
+\begin{equation}\label{eq:disc}
+ \delta_F\le 2\log(d!)/d+2K^3\le 2K+2K^3=:D_0(K).
+\end{equation}
+
+\paragraph{Interpolation.}
+For $s>0$ put $l=s(K+1)$ and $J=K(K+1)$. Pad the coefficient vectors of
+the $Q_i$ with zeros to degree $K$. Their $l$ entries solve a square
+system whose matrix and right-hand side are
+\[
+ A_{m,(i,t)}=m^t b_i^m,\qquad y_m=u_{N+Pm+j}
+ \quad(0\le m<l,\ 1\le i\le s,\ 0\le t\le K).
+\]
+The matrix is nonsingular. A vector in its kernel defines an exponential
+polynomial with its first $l$ values zero, annihilated by
+$\prod_i(X-b_i)^{K+1}$ in the shift. It is therefore zero everywhere.
+The summands belong to distinct generalized eigenspaces of the shift, so
+each is zero. As $b_i\ne0$ and the field has characteristic zero, all the
+polynomial coefficients vanish.
+
+The recurrence gives $|u_n|\le R^{n+1}$ by induction on the moving window
+of $N$ terms. For $m<l\le J$ we have $N+Pm+j+1\le(K+1)^3$. Hence
+$h(y_m)\le(K+1)^4$. The same bound holds for every matrix entry, since
+$h(m^t b_i^m)\le K\log\max(1,m)+mK$. A determinant of size at most $J$
+with entry heights at most $Y$ has height at most
+$\log(J!)+J!\,JY$, by the permutation expansion. Cramer's rule now gives
+\begin{equation}\label{eq:coeff}
+ h([X^t]Q_i)\le 2J!\bigl(1+J(K+1)^4\bigr)=:A_0(K).
+\end{equation}
+
+Combining~\eqref{eq:disc}, \eqref{eq:coeff} and Lemma~\ref{lem:gap} shows
+that all nonempty expansions~\eqref{eq:class} satisfy~\eqref{eq:bounded}
+with the same integer
+\begin{equation}\label{eq:k}
+ k=K+D_0(K)+A_0(K)+L(K).
+\end{equation}
+This computation does not need to tell which of the expansions are empty.
+
+\section{The stopping rule}\label{sec:finish}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Use~\eqref{eq:period}, \eqref{eq:raw} and~\eqref{eq:k} to compute $P,K,k$.
+Put
+\begin{equation}\label{eq:stop}
+ T=T(k,k),\qquad b(N,M)=N+P(T+1),
+\end{equation}
+with $T(k,k)$ given by~\eqref{eq:cutoff}. Every function here is total
+computable: in particular the search for $C(2k(k+1))$ terminates by
+Theorem~\ref{thm:local}. For each $j$ with $0\le j<P$ there are only two
+possibilities. The expansion~\eqref{eq:class} is empty, in which case every
+term on that progression vanishes, or Proposition~\ref{prop:cutoff}
+excludes every zero with $m>T$.
+
+For $n>B=b(N,M)$ write $n=N+Pm+j$ by Euclidean division. Then $m>T$,
+so vanishing depends only on $j$, equivalently on $n\bmod P$. Moreover,
+if such an $n$ is a zero, the entire class is zero and $N+j\le B$ is an
+earlier zero. This proves both assertions.
+\end{proof}
+
+\paragraph{Computing the output.}
+Take $M=\sum_{i<N}(|c_i|+|a_i|)$. There is just one call to the unbounded
+search: its input $2k(k+1)$ depends only on $N$ and $M$. The same output
+works simultaneously for all $P$ residue classes and indeed for every
+recurrence of this order with entries bounded by $M$.
+
+Starting with the window $(a_0,\ldots,a_{N-1})$, use the update
+\[
+ (z_0,\ldots,z_{N-1})\longmapsto
+ \left(z_1,\ldots,z_{N-1},\sum_{i=0}^{N-1} c_i z_i\right).
+\]
+Before update $n$, starting at $n=0$, the first entry is $u_n$. When
+it is zero, record the index $n$ if $n\le B$, and the pair $(n,P)$
+otherwise. Stop after inspecting index $B+P$. By~\eqref{eq:output}
+these two lists describe all the zeros. For the decision problem alone
+one may stop at the first zero or after inspecting $B$, whichever comes
+first. The updates and list operations are primitive recursive given
+the cutoff; we claim no complexity bound for the certificate search.
+
+\section{Positivity for simple recurrences}\label{sec:positive}
+
+Write $f(X)=X^N-\sum_{i<N}c_iX^i$. We call the recurrence simple if
+$f$ has no repeated roots. Ouaknine and Worrell proved that, for simple
+recurrences, one can decide whether all sufficiently late terms are
+nonnegative~\cite{ultimate}, and whether \emph{all} terms are nonnegative
+in orders up to nine~\cite{positive}. The distinction matters: an answer
+about the tail does not tell us how late the last negative term can occur.
+
+\begin{theorem}[Positivity]\label{thm:positive}
+There is a total computable function $S\colon\N^2\to\N$ with the following
+property. Suppose $f$ is separable, $f(0)\ne0$, and $|c_i|,|a_i|\le M$.
+With $S=S(N,M)$ we have
+\begin{align*}
+  (\forall n\le S,\ u_n\ge0)&\ \Longrightarrow\ \forall n,\ u_n\ge0,\\
+  (u_n\ge0\text{ for all sufficiently large }n)
+    &\ \Longrightarrow\ \forall n\ge S,\ u_n\ge0.
+\end{align*}
+In particular, positivity is decidable on these inputs in arbitrary order.
+\end{theorem}
+
+We need two bounds. The first tells us when the roots of maximum modulus
+determine the sign. The second tells us how long to look for a negative
+value once they do. Neither requires that there be a unique dominant root.
+
+\subsection{The sign of the dominant sum}
+
+By simplicity, the polynomials in~\eqref{eq:class} are constant. On each
+class that is not identically zero, fix a complex embedding and write
+\[
+ v_m=u_{N+Pm+j}=\sum_{i=1}^s a_i' b_i^m,\qquad
+ \rho=\max_i|b_i|,\qquad I=\{i:|b_i|=\rho\}.
+\]
+Here $a_i',b_i$ are nonzero and the bounds~\eqref{eq:bounded} hold with
+the same $k$ from~\eqref{eq:k} on every class. Set
+\[
+ Z_m=\sum_{i\in I}a_i'b_i^m,\qquad
+ w_i=b_i/\rho\ (i\in I),\qquad
+ F(z)=\operatorname{Re}\sum_{i\in I}a_i'z_i.
+\]
+The point $w$ belongs to the product of $|I|$ unit circles. Powers and
+products of such points are taken coordinatewise.
+
+\begin{lemma}\label{lem:dominant}
+There is a computable $t=t(k)$ such that for every $m\ge t$,
+\[
+                     v_m<0\quad\Longleftrightarrow\quad F(w^m)<0.
+\]
+\end{lemma}
+\begin{proof}
+Put $L=2\cdot3^{k^2(1+4k)}$. If $i\notin I$ and $l\in I$, then
+$x=b_i/b_l$ has height at most $2k$ and $|x|<1$. The nonzero algebraic
+number $1-x\overline{x}$ has degree at most $k^2$ (use the compositum
+with the conjugate field) and height at most $1+4k$. Hence
+\[
+ 1-|x|^2\ge e^{-k^2(1+4k)}\ge 2/L,\qquad |b_i|\le\rho e^{-1/L}.
+\]
+Apply Corollary~\ref{cor:growth} to the dominant terms alone, increasing
+the size parameter to $q=k+2L$. For $m>T(q,5q(q+1))$ we have
+\[
+ |Z_m|\ge \rho^m e^{-m/(2L)},\qquad
+ |v_m-Z_m|\le k e^{k^2}\rho^m e^{-m/L},
+\]
+where $|a_i'|\le e^{k^2}$ by the height bound. Take
+$t=1+T(q,5q(q+1))+2L(k+k^2)$. Then $|v_m-Z_m|<|Z_m|$.
+Since $v_m$ is real, squaring yields
+$2v_m\operatorname{Re}Z_m>v_m^2$. The conclusion follows from
+$\operatorname{Re}Z_m=\rho^m F(w^m)$.
+\end{proof}
+
+\subsection{A computable bound for a negative visit}
+
+Call a complex number $p$-bounded if it is a root of a nonzero integer
+polynomial of degree at most $p$ with coefficients of absolute value at
+most $p$. Write $\mathbb T=\{z\in\C:|z|=1\}$.
+
+\begin{lemma}[Negative visit]\label{lem:visit}
+There is a total computable $B_{\rm rot}\colon\N\to\N$ with the following
+property. Let $s,t\le p$, let $a_i,b_i$ be $p$-bounded, $b_i\ne0$, and let
+$w\in\mathbb T^s$ satisfy $w_i^2\overline{b_i}=b_i$. Put
+$F(z)=\operatorname{Re}\sum_i a_i z_i$. If $F(w^m)<0$ for some $m\ge t$,
+then this holds for some $t\le m\le B_{\rm rot}(p)$.
+\end{lemma}
+
+\begin{proof}
+Use the proof search of Section~\ref{sec:search}, now with contexts
+consisting of the data in the lemma for which a negative visit exists.
+A candidate $b$ fails if $F(w^m)\ge0$ for every $t\le m\le b$.
+Failure is again preserved on decreasing $b$. We describe the finite
+information needed to exclude failure for every standard $b$.
+
+\paragraph{A critical-point condition.}
+For an integer matrix $A$ with $s$ columns write
+\[
+ H_A=\{z\in\mathbb T^s:z^{A_j}=1\text{ for every row }A_j\},
+ \qquad z^r=\prod_i z_i^{r_i}.
+\]
+Whenever $w\in H_A$, there is a point $z\in H_A$ with $F(z)<0$ and
+complex numbers $\mu_j$ satisfying
+\begin{equation}\label{eq:critical}
+       a_i z_i-\overline{a_i}/z_i=\sum_j\mu_j A_{ji}
+       \qquad(1\le i\le s).
+\end{equation}
+Indeed $H_A$ is compact and contains the negative visit. Minimize $F$
+there. For every $x\in\ker_{\R}A$ the path
+$(z_i e^{\mathrm i x_i r})_i$ stays in $H_A$. Differentiation at $r=0$
+puts $(\operatorname{Im}(a_i z_i))_i$ in the row space of $A$.
+Multiplication by $2\mathrm i$ gives~\eqref{eq:critical}.
+
+Only this consequence of minimization enters the theory. It is one
+first-order condition for matrices of variable row count: write each
+integer row as the difference of two natural rows, and express $z^r=1$
+as equality of two monomials. Include the recursion laws for finite sums,
+products and powers, the laws for real and imaginary parts, and the
+bounded polynomial equations for the inputs. As in Section~\ref{sec:search},
+these laws and the candidate test form a single finite theory. In
+particular we have not supplied a basis of the relations of $w$.
+
+\paragraph{Passing to ordinary complex numbers.}
+If the search did not halt for a standard $p$, compactness would give a
+saturated model in which every standard candidate fails. Here $s,t$ are
+standard, and the bounded equations have standard integer coefficients
+and degrees. Thus $a_i,b_i$ are algebraic over $\Q$, as are the $w_i$
+by $w_i^2=b_i/\overline{b_i}$.
+
+Take standard parts of bounded real and imaginary coordinates, denoting
+the resulting complex numbers by a superscript $\circ$. This operation
+preserves sums, products and conjugation. It is injective on the
+algebraic elements: a nonzero algebraic element and its inverse are
+both bounded by the root bound for their fixed rational polynomials.
+In particular a strictly negative algebraic real has strictly negative
+standard part. For every standard $m\ge t$ we obtain
+$F^\circ((w^\circ)^m)\ge0$, where $F^\circ$ uses the coefficients $a_i^\circ$.
+
+Let the rows of $A$ generate the subgroup
+$\{r\in\Z^s:(w^\circ)^r=1\}$ of $\Z^s$. There are finitely many such
+generators. By the character form of Kronecker's theorem, the powers of
+$w^\circ$ from any starting index are dense in $H_A$. Indeed the closure
+of the powers is a compact subgroup, unchanged by removing a finite
+prefix, and its annihilating characters are exactly those relations.
+Thus $F^\circ$ is nonnegative throughout $H_A$.
+
+By injectivity on algebraic elements, all the rows of this standard
+matrix give exact relations on $w$ in the model. Apply the critical-point
+condition there. The resulting $z$ has bounded coordinates, but they
+need not be algebraic. The essential point is that the \emph{value} is.
+In the model's complex field, take differentials over $\Q$:
+\begin{align*}
+ \dd(2F(z))
+ &=\dd\sum_i(a_i z_i+\overline{a_i}/z_i)\\
+ &=\sum_i(a_i z_i-\overline{a_i}/z_i)\,\dl z_i
+   =\sum_j\mu_j\sum_i A_{ji}\,\dl z_i=0.
+\end{align*}
+The last equality differentiates the monomial relations. In characteristic
+zero this makes $F(z)$ algebraic over $\Q$. Consequently $z^\circ\in H_A$
+and $F^\circ(z^\circ)<0$, a contradiction. The certificate search
+therefore halts and yields $B_{\rm rot}$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:positive}]
+All the $a_i'$ and $b_i$ in the dominant sum have degree and height at
+most $k$. Their primitive integer minimal polynomials have coefficients
+bounded by $2^k e^{k^2}$, by expanding the product over conjugates and
+using the absolute height formula. Thus we may take
+$p=k+t+3^{2k(k+1)}$ in Lemma~\ref{lem:visit}. For $i\in I$ the identity
+$w_i^2\overline{b_i}=b_i$ follows from $|b_i|=\rho$.
+
+Put $U=t+B_{\rm rot}(p)$. On any nonempty class a negative term at
+$m\ge t$ yields a negative visit by Lemma~\ref{lem:dominant}. By
+Lemma~\ref{lem:visit} there is one between $t$ and $U$, hence a negative
+term there. Conversely, a negative visit recurs arbitrarily late, since
+every tail is dense in the same compact subgroup and negativity is open.
+Thus eventual nonnegativity excludes negative terms at every $m\ge t$.
+Empty classes are identically zero.
+
+Finally take $S(N,M)=N+P(U+1)$. Every term on a class with $m\le U$
+occurs before $S$, and every index $n\ge S$ lies on a class with $m>U$.
+The initial $N$ terms are also covered by the finite test. This proves
+both assertions; the decision algorithm simply tests $u_0,\ldots,u_S$.
+\end{proof}
+
+\begin{example}[A dominant sum with minimum zero]
+Consider the simple integer recurrence
+\[
+ u_n=2\cdot5^n-(3+4\mathrm i)^n-(3-4\mathrm i)^n-4^n .
+\]
+Its characteristic polynomial is $(X-5)(X^2-6X+25)(X-4)$. Put
+$w=(3+4\mathrm i)/5$. The normalized dominant sum is
+$2-2\operatorname{Re}(w^n)$. Its infimum is zero: $w$ is not a root of
+unity, since its trace $6/5$ is not an integer, and its powers are dense
+in the circle. Thus no positive constant lower bound for the normalized
+sum can control the term $-(4/5)^n$.
+
+Nevertheless Corollary~\ref{cor:growth}, with the size parameter increased
+so that $1/k<\log(5/4)$, bounds the normalized sum below by $e^{-n/k}$
+for all sufficiently large $n$. The sequence is eventually positive,
+but $u_0=-1$. This is why the finite prefix in Theorem~\ref{thm:positive}
+cannot be omitted.
+\end{example}
+
+\clearpage
+\section{Formal statement and verification}\label{sec:formal}
+
+The \href{https://github.com/fcescob/skholem/tree/\proofrev}{Lean~4.34.1 formalization}
+uses Mathlib's \texttt{LinearRecurrence.mkSol} with coefficients in the
+order of~\eqref{eq:rec}. Missing initial values are zero, extra ones are
+ignored, and order zero gives the zero sequence.
+
+In \src{Audit}{Audit.lean}, \texttt{Audit.well\_posed} gives uniqueness
+and existence. The predicate in \texttt{Audit.decision} is computable
+in the sense of Mathlib's \texttt{ComputablePred}. The theorem
+\texttt{Audit.zero\_set} gives a computable pair of lists as
+in~\eqref{eq:output}, and \texttt{Audit.uniform\_bound} gives a computable
+period and cutoff. For a full initial block and a separable characteristic
+polynomial with nonzero constant term, \texttt{Audit.positivity} certifies
+the Boolean test for nonnegativity of every term.
+
+The formal counterparts of Theorems~\ref{thm:local} and~\ref{thm:main}
+are \src{Effective/UnitBound}{Effective.local\_bound} and
+\src{Effective}{Effective.skolem\_bound}. The local growth result is
+\src{Effective/Growth}{Effective.nonCancellation}.
+Theorem~\ref{thm:positive} uses \src{Positive/Orbit}{Positive.Orbit.bound}
+and \src{Positive}{Positive.thresholds}. The audited inputs are integers.
+
+Run \texttt{sh verify.sh} to build the proofs, audit their axioms and
+replay the designated modules with \texttt{leanchecker}. For release
+\texttt{\proofrev}, Lean4Lean also replayed those modules and Nanoda
+checked the exported theorems and their transitive dependencies.
+The only axioms in the export were \texttt{propext}, \texttt{Quot.sound}
+and \texttt{Classical.choice}.
+
+\paragraph{Acknowledgments.}
+The formalization uses the recurrence results of
+\href{https://github.com/TauCetiProject/TauCeti/tree/d91980bdc255e6e50506be147ad9bcb88eb9fcc0/TauCeti/Algebra/LinearRecurrence}{the TauCeti project}
+and \href{https://github.com/google-deepmind/formal-papers/blob/6fbdced1be1cb1154052f19f5ca64052e32dc819/PaperLib/Algebra/LinearRecurrence/Basic.lean}{Google DeepMind's PaperLib},
+in addition to Mathlib and the arithmetic results cited above.
+Francesco Baccetti directed the research and verification.
+
+\small
+\begin{thebibliography}{9}
+\raggedright
+\setlength{\itemsep}{3pt}
+\bibitem{survey}
+P.~Bacik, T.~Karimov, F.~Luca, J.~Nieuwveld, J.~Ouaknine, D.~Purser and
+J.~Worrell, \emph{A survey of the Skolem and positivity problems for linear
+recurrence sequences}, \href{https://people.mpi-sws.org/~joel/publications/skolem_and_positivity_survey26.pdf}{26 July 2026}, Problem~2 and Theorem~5.
+
+\bibitem{growth}
+D.~Goel, \emph{Effective growth, Pisot $d$-th root, and sparse Hadamard
+quotient theorems for linear recurrence sequences},
+\href{https://hexagonmath.org/2612.01119v1}{Hexagon 2612.01119v1} (2026).
+
+\bibitem{lech}
+C.~Lech, \emph{A note on recurring series}, Ark. Mat. \textbf{2} (1953),
+417--421. \href{https://doi.org/10.1007/BF02590997}{doi:10.1007/BF02590997}.
+
+\bibitem{skolem}
+R.~Lipton, F.~Luca, J.~Nieuwveld, J.~Ouaknine, D.~Purser and J.~Worrell,
+\emph{On the Skolem problem and the Skolem conjecture}, Proc. 37th Annual
+ACM/IEEE Symposium on Logic in Computer Science (2022), 1--9.
+\href{https://doi.org/10.1145/3531130.3533328}{doi:10.1145/3531130.3533328}.
+
+\bibitem{positive}
+J.~Ouaknine and J.~Worrell, \emph{On the positivity problem for simple
+linear recurrence sequences}, \href{https://arxiv.org/abs/1309.1550}{arXiv:1309.1550}.
+
+\bibitem{ultimate}
+J.~Ouaknine and J.~Worrell, \emph{Ultimate positivity is decidable for simple
+linear recurrence sequences}, \href{https://arxiv.org/abs/1309.1914}{arXiv:1309.1914}.
+
+\bibitem{vojta}
+OpenAI, \emph{Vojta's conjecture and strong Bombieri--Lang},
+\href{https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/preprints/Vojtas-conjecture-and-strong-Bombieri-Lang-December-11-2026/paper.pdf}{OpenAI Math Release preprint},
+11 December 2026, especially Sections 2, 8 and 11.
+
+\bibitem{formal}
+OpenAI, \emph{Effective truncated Vojta inequality in bounded degree},
+\href{https://github.com/openai/math/tree/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI/NumberTheory/EffectiveVojta}{Lean formalization},
+revision \texttt{0a7d702ba75d} (2026). See in particular
+\ocite{ManySortedModel/SearchCorrectness}{SearchCorrectness},
+\ocite{Transfer/NumberFieldJacobian}{NumberFieldJacobian} and
+\ocite{Transfer/JacobianTransfer}{JacobianTransfer}.
+\end{thebibliography}
+\end{document}
